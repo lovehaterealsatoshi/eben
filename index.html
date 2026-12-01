@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Fruit Casino</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --neon-pink: #ff5ca8;
+      --neon-cyan: #00f0ff;
+      --neon-purple: #bc6cff;
+      --neon-yellow: #ffe94d;
+      --bg-dark: #0b0f2b;
+      --text-glow: 0 0 8px currentColor, 0 0 20px currentColor;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 0%, #1a0b2e 0%, #0b0f2b 70%);
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: 'Segoe UI', 'Arial Black', sans-serif; color: white; overflow: hidden; user-select: none;
+    }
+    .casino-container { width: 100%; max-width: 460px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+    .title { font-size: 1.9rem; font-weight: 900; text-transform: uppercase; letter-spacing: 3px;
+      background: linear-gradient(180deg, var(--neon-pink), var(--neon-purple));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 15px var(--neon-pink)) drop-shadow(0 0 30px var(--neon-purple));
+      text-align: center; line-height: 1.15; animation: titlePulse 2s ease-in-out infinite; }
+    .title span { display: block; font-size: 0.85rem; letter-spacing: 8px; color: var(--neon-cyan); -webkit-text-fill-color: var(--neon-cyan); filter: drop-shadow(0 0 10px var(--neon-cyan)); }
+    @keyframes titlePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+    .balance-panel { background: rgba(11, 15, 43, 0.85); border: 2px solid var(--neon-cyan); border-radius: 12px; padding: 8px 22px;
+      box-shadow: 0 0 15px var(--neon-cyan), inset 0 0 15px rgba(0, 240, 255, 0.2); display: flex; align-items: center; gap: 15px;
+      animation: balanceGlow 2.5s ease-in-out infinite; }
+    @keyframes balanceGlow { 0%, 100% { box-shadow: 0 0 15px var(--neon-cyan), inset 0 0 15px rgba(0, 240, 255, 0.2); } 50% { box-shadow: 0 0 28px var(--neon-cyan), inset 0 0 22px rgba(0, 240, 255, 0.35); } }
+    .balance-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 2px; color: #aaa; }
+    .balance-value { font-size: 1.7rem; font-weight: bold; color: var(--neon-cyan); text-shadow: var(--text-glow); transition: transform 0.2s; }
+    .balance-value.bump { animation: balanceBump 0.35s ease; }
+    @keyframes balanceBump { 0% { transform: scale(1); } 50% { transform: scale(1.18); } 100% { transform: scale(1); } }
+    .slot-machine { display: flex; gap: 7px; padding: 14px; background: rgba(0, 0, 0, 0.4); border-radius: 16px;
+      border: 2px solid var(--neon-purple); box-shadow: 0 0 20px var(--neon-purple), inset 0 0 20px rgba(188, 108, 255, 0.2); position: relative; transition: transform 0.15s; }
+    .slot-machine.shake { animation: machineShake 0.4s ease; }
+    @keyframes machineShake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px) rotate(-1deg); } 40% { transform: translateX(6px) rotate(1deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+    .reel { width: 88px; height: 100px; background: #000; border-radius: 10px; border: 2px solid rgba(255, 255, 255, 0.2);
+      overflow: hidden; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: border-color 0.2s, box-shadow 0.2s; }
+    .reel::after { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, transparent 30%, transparent 70%, rgba(0,0,0,0.8) 100%); pointer-events: none; }
+    .symbol { font-size: 3rem; line-height: 1; filter: drop-shadow(0 0 5px rgba(255,255,255,0.5)); transition: transform 0.12s ease; }
+    .reel.spinning .symbol { animation: spinReel 0.09s steps(5) infinite; }
+    @keyframes spinReel { 0% { transform: translateY(0) scale(1); } 25% { transform: translateY(-14px) scale(0.92); } 50% { transform: translateY(14px) scale(1.05); } 75% { transform: translateY(-7px) scale(0.97); } 100% { transform: translateY(0) scale(1); } }
+    .reel.win { border-color: var(--neon-pink); box-shadow: 0 0 22px var(--neon-pink), inset 0 0 22px rgba(255, 92, 168, 0.35); animation: reelWinPulse 0.5s ease infinite alternate; }
+    @keyframes reelWinPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+    .reel.locked { border-color: var(--neon-yellow); box-shadow: 0 0 22px var(--neon-yellow), inset 0 0 22px rgba(255, 233, 77, 0.35); }
+    .reel.locked .symbol { animation: chestFloat 1.2s ease-in-out infinite; }
+    @keyframes chestFloat { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-6px) rotate(-3deg); } }
+    .reel.bonus { border-color: #7dffa0; box-shadow: 0 0 22px #7dffa0, inset 0 0 22px rgba(125, 255, 160, 0.35); animation: bonusPulse 0.6s ease infinite alternate; }
+    @keyframes bonusPulse { from { transform: scale(1); } to { transform: scale(1.08); } }
+    .controls { display: flex; flex-direction: column; gap: 9px; width: 100%; }
+    .bet-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .bet-btn { background: transparent; border: 2px solid var(--neon-cyan); color: var(--neon-cyan); padding: 7px 13px; border-radius: 8px;
+      font-weight: bold; font-size: 0.82rem; cursor: pointer; box-shadow: 0 0 8px rgba(0, 240, 255, 0.5), inset 0 0 8px rgba(0, 240, 255, 0.2);
+      transition: all 0.18s cubic-bezier(.2,.9,.3,1.4); text-shadow: 0 0 5px var(--neon-cyan); }
+    .bet-btn:hover { box-shadow: 0 0 20px var(--neon-cyan), inset 0 0 20px rgba(0, 240, 255, 0.4); transform: scale(1.07); }
+    .bet-btn.active { background: var(--neon-cyan); color: #000; text-shadow: none; box-shadow: 0 0 25px var(--neon-cyan); }
+    .spin-btn { width: 100%; padding: 16px; font-size: 1.3rem; font-weight: 900; text-transform: uppercase; letter-spacing: 3px;
+      background: transparent; border: 3px solid var(--neon-pink); color: var(--neon-pink); border-radius: 12px; cursor: pointer;
+      box-shadow: 0 0 15px var(--neon-pink), inset 0 0 15px rgba(255, 92, 168, 0.2); text-shadow: var(--text-glow); transition: all 0.18s cubic-bezier(.2,.9,.3,1.4); }
+    .spin-btn:hover:not(:disabled) { box-shadow: 0 0 32px var(--neon-pink), inset 0 0 30px rgba(255, 92, 168, 0.45); transform: scale(1.03); }
+    .spin-btn:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.5); }
+    .message { min-height: 22px; text-align: center; font-size: 0.95rem; font-weight: bold; color: var(--neon-cyan); text-shadow: 0 0 10px var(--neon-cyan); transition: color 0.2s; }
+    .message.win { color: var(--neon-yellow); text-shadow: 0 0 12px var(--neon-yellow), 0 0 24px var(--neon-pink); }
+    .shop { width: 100%; background: rgba(0,0,0,0.35); border: 1px solid rgba(188,108,255,0.5); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+    .shop-title { font-size: 0.75rem; letter-spacing: 3px; text-transform: uppercase; color: var(--neon-purple); text-shadow: 0 0 8px var(--neon-purple); text-align: center; }
+    .shop-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    .shop-btn { background: transparent; border: 2px solid var(--neon-purple); color: var(--neon-purple); padding: 6px 9px; border-radius: 8px;
+      font-weight: bold; font-size: 0.72rem; cursor: pointer; text-shadow: 0 0 5px var(--neon-purple); box-shadow: 0 0 8px rgba(188,108,255,0.5); transition: all 0.18s cubic-bezier(.2,.9,.3,1.4); }
+    .shop-btn:hover { box-shadow: 0 0 20px var(--neon-purple), inset 0 0 20px rgba(188,108,255,0.4); transform: scale(1.07); }
+    .free-spins-info { font-size: 0.78rem; color: #7dffa0; text-shadow: 0 0 8px #7dffa0; text-align: center; min-height: 16px; }
+    .fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 9999; overflow: hidden; }
+    .flash { position: fixed; inset: 0; background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,233,77,0.6) 30%, transparent 70%); opacity: 0; pointer-events: none; }
+    .flash.go { animation: flashAnim 0.6s ease-out; }
+    @keyframes flashAnim { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+    .confetti { position: fixed; width: 10px; height: 10px; border-radius: 2px; pointer-events: none; will-change: transform, opacity; }
+    @keyframes confettiFall { 0% { transform: translate(0,0) rotate(0deg); opacity: 1; } 100% { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+    .float-win { position: fixed; font-size: 1.6rem; font-weight: 900; color: var(--neon-yellow); text-shadow: 0 0 12px var(--neon-yellow), 0 0 24px var(--neon-pink); pointer-events: none; z-index: 10000; animation: floatUp 1.2s ease-out forwards; }
+    @keyframes floatUp { 0% { transform: translateY(0) scale(0.7); opacity: 0; } 20% { transform: translateY(-10px) scale(1.15); opacity: 1; } 100% { transform: translateY(-90px) scale(1); opacity: 0; } }
+  </style>
+</head>
+<body>
+
+<div class="fx-layer" id="fxLayer"><div class="flash" id="flash"></div></div>
+
+<div class="casino-container">
+  <div class="title">Fruit Casino<span>CASINO</span></div>
+
+  <div class="balance-panel">
+    <div class="balance-label">Баланс</div>
+    <div class="balance-value" id="balance">10 000 ₽</div>
+  </div>
+
+  <div class="slot-machine" id="slotMachine">
+    <div class="reel" id="reel0"><div class="symbol">🍒</div></div>
+    <div class="reel" id="reel1"><div class="symbol">🍋</div></div>
+    <div class="reel" id="reel2"><div class="symbol">🍇</div></div>
+  </div>
+
+  <div class="controls">
+    <div class="bet-row">
+      <button class="bet-btn" data-bet="100">100 ₽</button>
+      <button class="bet-btn active" data-bet="500">500 ₽</button>
+      <button class="bet-btn" data-bet="1000">1 000 ₽</button>
+    </div>
+    <button class="spin-btn" id="spinBtn">Крутить</button>
+    <div class="message" id="message">Выбери ставку и жми!</div>
+    <div class="free-spins-info" id="freeSpinsInfo"></div>
+
+    <div class="shop">
+      <div class="shop-title">🛒 Магазин фриспинов</div>
+      <div class="shop-row">
+        <button class="shop-btn" data-fs="10" data-cost="3000">10 FS · 3 000 ₽</button>
+        <button class="shop-btn" data-fs="15" data-cost="5000">15 FS · 5 000 ₽</button>
+        <button class="shop-btn" data-fs="20" data-cost="8000">20 FS · 8 000 ₽</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const tg = window.Telegram?.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  const START_BALANCE = 10000;
+  const STORAGE_KEY = 'fruit_casino_state_v2';
+  const INTEGRITY_SALT = 'fruit-casino-secret-2025';
+
+  // Фрукты + сундук 🕋 + бонуска 🐽
+  const SYMBOLS = ['🍒', '🍋', '🍇', '🍉', '🍊', '🍎', '🍓', '7️⃣', '🐽', '🕋'];
+  const WEIGHTS = [24, 20, 13, 9, 9, 6, 3, 1.5, 1.2, 1.0];
+  const PAYOUTS = {
+    '🍒': 2, '🍋': 3, '🍇': 5, '🍉': 8, '🍊': 10,
+    '🍎': 15, '🍓': 25, '7️⃣': 50,
+    '🐽': 12, '🕋': 5 // 🕋 базовый, дальше иксуется
+  };
+
+  const CHEST_STEPS = [5, 10, 20, 30];
+
+  let state = {
+    balance: START_BALANCE,
+    freeSpins: 0,
+    chestLevel: 0,
+    chestLocked: false,
+    chestReel: -1
+  };
+
+  function hashState(s) {
+    const raw = `${s.balance}|${s.freeSpins}|${s.chestLevel}|${s.chestLocked}|${s.chestReel}|${INTEGRITY_SALT}`;
+    let h = 0;
+    for (let i = 0; i < raw.length; i++) { h = ((h << 5) - h + raw.charCodeAt(i)) | 0; }
+    return String(h);
+  }
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        balance: state.balance, freeSpins: state.freeSpins,
+        chestLevel: state.chestLevel, chestLocked: state.chestLocked, chestReel: state.chestReel,
+        hash: hashState(state)
+      }));
+    } catch (e) {}
+  }
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY); if (!raw) return false;
+      const p = JSON.parse(raw);
+      if (p.hash !== hashState(p)) return false;
+      if (typeof p.balance !== 'number' || p.balance < 0 || p.balance > 1e12) return false;
+      if (typeof p.freeSpins !== 'number' || p.freeSpins < 0) return false;
+      if (![0,1,2,3].includes(p.chestLevel)) return false;
+      state.balance = p.balance; state.freeSpins = p.freeSpins;
+      state.chestLevel = p.chestLevel; state.chestLocked = !!p.chestLocked;
+      state.chestReel = typeof p.chestReel === 'number' ? p.chestReel : -1;
+      return true;
+    } catch (e) { return false; }
+  }
+  if (!loadState()) {
+    state.balance = START_BALANCE; state.freeSpins = 0;
+    state.chestLevel = 0; state.chestLocked = false; state.chestReel = -1;
+    saveState();
+  }
+
+  const balanceEl = document.getElementById('balance');
+  const messageEl = document.getElementById('message');
+  const spinBtn = document.getElementById('spinBtn');
+  const slotMachine = document.getElementById('slotMachine');
+  const freeSpinsInfo = document.getElementById('freeSpinsInfo');
+  const fxLayer = document.getElementById('fxLayer');
+  const flash = document.getElementById('flash');
+  const reels = [document.getElementById('reel0'), document.getElementById('reel1'), document.getElementById('reel2')];
+  const betBtns = document.querySelectorAll('.bet-btn');
+  const shopBtns = document.querySelectorAll('.shop-btn');
+
+  let currentBet = 500, isSpinning = false;
+
+  function updateBalanceUI(bump = false) {
+    balanceEl.textContent = state.balance.toLocaleString('ru-RU') + ' ₽';
+    if (bump) { balanceEl.classList.remove('bump'); void balanceEl.offsetWidth; balanceEl.classList.add('bump'); }
+  }
+  function updateFreeSpinsUI() {
+    freeSpinsInfo.textContent = state.freeSpins > 0 ? `🎁 Фриспинов: ${state.freeSpins}` : '';
+  }
+  function getRandomSymbol() {
+    const total = WEIGHTS.reduce((a, b) => a + b, 0); let rand = Math.random() * total;
+    for (let i = 0; i < SYMBOLS.length; i++) { rand -= WEIGHTS[i]; if (rand <= 0) return SYMBOLS[i]; }
+    return SYMBOLS[0];
+  }
+  function triggerFlash() { flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); }
+  function spawnConfetti(count = 40) {
+    const colors = ['#ff5ca8', '#00f0ff', '#bc6cff', '#ffe94d', '#7dffa0'];
+    for (let i = 0; i < count; i++) {
+      const c = document.createElement('div'); c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw'; c.style.top = '-20px';
+      c.style.background = colors[Math.floor(Math.random() * colors.length)];
+      c.style.setProperty('--dx', (Math.random() * 200 - 100) + 'px');
+      const dur = 1.2 + Math.random() * 1.2; c.style.animation = `confettiFall ${dur}s linear forwards`;
+      fxLayer.appendChild(c); setTimeout(() => c.remove(), dur * 1000 + 100);
+    }
+  }
+  function spawnFloatWin(amount) {
+    const el = document.createElement('div'); el.className = 'float-win';
+    el.textContent = `+${amount.toLocaleString('ru-RU')} ₽`;
+    el.style.left = '50%'; el.style.top = '40%'; el.style.transform = 'translateX(-50%)';
+    fxLayer.appendChild(el); setTimeout(() => el.remove(), 1300);
+  }
+  function shakeMachine() { slotMachine.classList.remove('shake'); void slotMachine.offsetWidth; slotMachine.classList.add('shake'); }
+  function setReelSymbol(i, sym) { reels[i].querySelector('.symbol').textContent = sym; }
+  function clearReelStates() { reels.forEach(r => r.classList.remove('win', 'locked', 'bonus')); }
+
+  function spin() {
+    if (isSpinning) return;
+    const isFree = state.freeSpins > 0;
+    if (!isFree && state.balance < currentBet) { messageEl.textContent = '❌ Недостаточно средств!'; messageEl.classList.remove('win'); return; }
+
+    isSpinning = true; spinBtn.disabled = true; messageEl.classList.remove('win');
+    messageEl.textContent = isFree ? `🎁 Фриспин! Осталось: ${state.freeSpins}` : 'Крутим...';
+    clearReelStates();
+
+    if (isFree) { state.freeSpins -= 1; updateFreeSpinsUI(); saveState(); }
+    else { state.balance -= currentBet; updateBalanceUI(); saveState(); }
+
+    reels.forEach(r => r.classList.add('spinning'));
+    const result = [0,1,2].map(i => {
+      if (state.chestLocked && state.chestReel === i) return '🕋';
+      return getRandomSymbol();
+    });
+
+    let stopped = 0;
+    const stopDelays = [500, 780, 1060];
+    reels.forEach((reel, i) => {
+      setTimeout(() => {
+        reel.classList.remove('spinning'); setReelSymbol(i, result[i]); stopped++;
+        if (stopped === 3) finishSpin(result);
+      }, stopDelays[i]);
+    });
+  }
+
+  function finishSpin(result) {
+    let winAmount = 0, message = '';
+    const [a, b, c] = result;
+    const chestOnReel = result.indexOf('🕋');
+
+    // 🕋 Сундук
+    if (chestOnReel !== -1) {
+      if (state.chestLocked && state.chestReel === chestOnReel) {
+        state.chestLevel = Math.min(state.chestLevel + 1, CHEST_STEPS.length - 1);
+      } else if (!state.chestLocked) {
+        state.chestLocked = true; state.chestReel = chestOnReel; state.chestLevel = 0;
+      }
+      const mult = CHEST_STEPS[state.chestLevel];
+      winAmount = currentBet * mult;
+      message = `🕋 Сундук! Множитель x${mult}`;
+      reels[chestOnReel].classList.add('locked');
+    }
+
+    // Три одинаковых
+    const threeOfAKind = a === b && b === c && a !== '🕋';
+    if (threeOfAKind) {
+      const mult = PAYOUTS[a] || 2;
+      const bonusMult = a === '🐽' ? 2 : 1;
+      winAmount = Math.max(winAmount, currentBet * mult * bonusMult);
+      if (a === '🐽') {
+        message = `🐽 БОНУСКА! x${mult * bonusMult}`;
+        reels.forEach(r => r.classList.add('bonus'));
+      } else {
+        message = `🎉 ВЫИГРЫШ! x${mult}`;
+      }
+      reels.forEach(r => r.classList.add('win'));
+    }
+
+    // Две 🐽 — фриспины
+    const pigCount = result.filter(s => s === '🐽').length;
+    if (pigCount === 2 && !threeOfAKind) {
+      state.freeSpins += 3; updateFreeSpinsUI();
+      message = (message ? message + ' · ' : '') + '🐽 +3 фриспина!';
+    }
+
+    if (winAmount > 0) {
+      state.balance += winAmount; updateBalanceUI(true);
+      triggerFlash(); spawnConfetti(threeOfAKind ? 70 : 40); spawnFloatWin(winAmount); shakeMachine();
+      messageEl.classList.add('win');
+      messageEl.textContent = `${message} +${winAmount.toLocaleString('ru-RU')} ₽`;
+    } else {
+      messageEl.classList.remove('win');
+      messageEl.textContent = '😔 Не повезло... Крути ещё!';
+    }
+
+    // Сундук «уехал» — сброс закрепления
+    if (state.chestLocked && result[state.chestReel] !== '🕋') {
+      state.chestLocked = false; state.chestReel = -1; state.chestLevel = 0;
+    }
+
+    saveState(); isSpinning = false; spinBtn.disabled = false;
+  }
+
+  shopBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (isSpinning) return;
+      const fs = parseInt(btn.dataset.fs), cost = parseInt(btn.dataset.cost);
+      if (state.balance < cost) { messageEl.textContent = '❌ Недостаточно средств!'; messageEl.classList.remove('win'); return; }
+      state.balance -= cost; state.freeSpins += fs;
+      updateBalanceUI(true); updateFreeSpinsUI(); saveState();
+      triggerFlash(); spawnConfetti(30);
+      messageEl.classList.add('win');
+      messageEl.textContent = `✅ Куплено ${fs} фриспинов за ${cost.toLocaleString('ru-RU')} ₽`;
+    });
+  });
+
+  betBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (isSpinning) return;
+      betBtns.forEach(b => b.classList.remove('active')); btn.classList.add('active');
+      currentBet = parseInt(btn.dataset.bet);
+      messageEl.textContent = `Ставка: ${currentBet.toLocaleString('ru-RU')} ₽`;
+      messageEl.classList.remove('win');
+    });
+  });
+
+  spinBtn.addEventListener('click', spin);
+  updateBalanceUI(); updateFreeSpinsUI();
+  [0,1,2].forEach(i => setReelSymbol(i, getRandomSymbol()));
+
+  if (state.chestLocked && state.chestReel >= 0) {
+    reels[state.chestReel].classList.add('locked');
+    setReelSymbol(state.chestReel, '🕋');
+  }
+
